@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravity Galaxy</title>
+<style>
+html,body { margin:0; padding:0; height:100%; overflow:hidden; background:black; }
+#info {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  color: white; font-family: sans-serif; font-size: 14px;
+  background: rgba(0,0,0,0.5); padding: 6px 10px; border-radius: 6px;
+}
+</style>
+</head>
+<body>
+<div id="info">Gravity Galaxy • Click to create a supernova • Scroll / pinch to zoom</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+let scene = new THREE.Scene();
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 2000);
+let renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+let controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.minDistance = 50;
+controls.maxDistance = 1500;
+
+camera.position.z = 400;
+
+// Starfield
+const starCount = 5000;
+const positions = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount * 3; i++) {
+  positions[i] = (Math.random() - 0.5) * 2000;
+}
+const starGeometry = new THREE.BufferGeometry();
+starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+const starMaterial = new THREE.PointsMaterial({color: 0xffffff, size: 1.5, transparent: true});
+let stars = new THREE.Points(starGeometry, starMaterial);
+scene.add(stars);
+
+// Supernovas
+let supernovas = [];
+function createSupernova(x, y, z) {
+  const geo = new THREE.SphereGeometry(1, 16, 16);
+  const mat = new THREE.MeshBasicMaterial({color: 0xffffaa});
+  const sphere = new THREE.Mesh(geo, mat);
+  sphere.position.set(x, y, z);
+  sphere.userData.growth = 1;
+  supernovas.push(sphere);
+  scene.add(sphere);
+}
+
+// Click handler for supernova
+window.addEventListener('click', (e) => {
+  // Convert screen to 3D space in front of camera
+  let mouse = new THREE.Vector2(
+    (e.clientX / window.innerWidth) * 2 - 1,
+    -(e.clientY / window.innerHeight) * 2 + 1
+  );
+  let raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(mouse, camera);
+  let point = raycaster.ray.origin.clone().add(raycaster.ray.direction.clone().multiplyScalar(200));
+  createSupernova(point.x, point.y, point.z);
+});
+
+// Animate
+function animate() {
+  requestAnimationFrame(animate);
+  stars.rotation.y += 0.0005;
+  controls.update();
+
+  for (let i = supernovas.length - 1; i >= 0; i--) {
+    let s = supernovas[i];
+    s.scale.multiplyScalar(1.05);
+    s.material.opacity = (s.material.opacity || 1) * 0.96;
+    if (s.material.opacity < 0.05) {
+      scene.remove(s);
+      supernovas.splice(i,1);
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
